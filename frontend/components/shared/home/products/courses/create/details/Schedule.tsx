@@ -7,6 +7,7 @@ import Checkbox from "@/components/ui/Checkbox";
 import { Controller, useFormContext } from "react-hook-form";
 import { TCourseSchema } from "@/schema/course.schema";
 import ScheduleTimeField from "../ScheduleTimeField";
+import { parseScheduleDateLocal, toScheduleDateYMD } from "@/lib/helpers";
 
 export default function Schedule() {
   const { control, watch } = useFormContext<TCourseSchema>();
@@ -14,16 +15,11 @@ export default function Schedule() {
   const isSchedule = watch("is_scheduled");
   const date = watch("schedule_date");
 
-  const toLocalDateString = (d: Date) => {
-    const year = d.getFullYear();
-    const month = (d.getMonth() + 1).toString().padStart(2, "0");
-    const day = d.getDate().toString().padStart(2, "0");
-    return `${year}-${month}-${day}`;
-  };
+  const selectedDate = parseScheduleDateLocal(date);
 
   // Format for UI
-  const formattedDate = date
-    ? new Date(date).toLocaleDateString(undefined, {
+  const formattedDate = selectedDate
+    ? selectedDate.toLocaleDateString(undefined, {
         year: "numeric",
         month: "short",
         day: "numeric",
@@ -63,11 +59,11 @@ export default function Schedule() {
                   name="schedule_date"
                   render={({ field: { onChange, value } }) => (
                     <DatePicker
-                      selected={value ? new Date(value) : null}
+                      selected={parseScheduleDateLocal(value)}
                       inline
                       onChange={(d) => {
                         if (!d) return;
-                        onChange(toLocalDateString(d)); // Send ISO to backend
+                        onChange(toScheduleDateYMD(d));
                       }}
                     />
                   )}

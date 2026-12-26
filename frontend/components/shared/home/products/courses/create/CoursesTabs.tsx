@@ -31,6 +31,7 @@ import UpdateQuestion from "./curriculum/UpdateQuestion";
 import {
   dbTimeToPickerFormat,
   getFirstFormError,
+  toScheduleDateYMD,
 } from "@/lib/helpers";
 import axios from "axios";
 import { normalizeChapterItemPositions, buildChapterItems, splitChapterItems } from "@/lib/chapterItems";
@@ -144,8 +145,10 @@ const serializeChaptersForApi = (chapters: TCourseSchema["course_chapters"]) =>
       is_published: lesson.is_published,
       is_public: lesson.is_public,
       is_scheduled: lesson.is_scheduled,
-      schedule_date: lesson.schedule_date ?? null,
-      schedule_time: lesson.schedule_time ?? null,
+      schedule_date: lesson.is_scheduled
+        ? toScheduleDateYMD(lesson.schedule_date)
+        : null,
+      schedule_time: lesson.is_scheduled ? lesson.schedule_time ?? null : null,
       show_comming_soon: lesson.show_comming_soon,
       resources: lesson.resources ?? null,
     })),
@@ -391,9 +394,7 @@ export default function CoursesTabs({
             : null,
         },
         is_scheduled: courseDetails.is_scheduled ? true : false,
-        schedule_date: courseDetails.schedule_date
-          ? (courseDetails.schedule_date as any)
-          : null,
+        schedule_date: toScheduleDateYMD(courseDetails.schedule_date),
         schedule_time: courseDetails.schedule_time
           ? dbTimeToPickerFormat(courseDetails.schedule_time) // pre-select time
           : "",
@@ -414,7 +415,7 @@ export default function CoursesTabs({
           course_lessons: chapter.course_lessons?.map((lesson) => ({
             ...lesson,
             is_scheduled: lesson.is_scheduled ? true : false, // update as needed
-            schedule_date: lesson.schedule_date ?? null, // update as needed
+            schedule_date: toScheduleDateYMD(lesson.schedule_date),
             schedule_time: lesson.schedule_time
               ? dbTimeToPickerFormat(lesson.schedule_time)
               : "",
@@ -582,7 +583,7 @@ export default function CoursesTabs({
       fd.append("visibility", data.visibility);
       fd.append("is_scheduled", String(data.is_scheduled));
       if (data.is_scheduled) {
-        fd.append("schedule_date", String(data.schedule_date));
+        fd.append("schedule_date", String(toScheduleDateYMD(data.schedule_date) ?? data.schedule_date));
         fd.append("schedule_time", String(data.schedule_time));
         fd.append("show_comming_soon", String(data.show_comming_soon));
       }

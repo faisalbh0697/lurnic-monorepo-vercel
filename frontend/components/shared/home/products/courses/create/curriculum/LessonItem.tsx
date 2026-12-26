@@ -23,7 +23,11 @@ import UploadResources from "./UploadResources";
 import Schedule from "../details/Schedule";
 import LessonSchedule from "../lesson/LessonSchedule";
 import { nextChapterItemPosition } from "@/lib/chapterItems";
-import { extractDriveFileId } from "@/lib/helpers";
+import {
+  dbTimeToPickerFormat,
+  extractDriveFileId,
+  toScheduleDateYMD,
+} from "@/lib/helpers";
 
 const mediaOptions = [
   { id: 1, name: "Video", value: "video" },
@@ -114,8 +118,10 @@ export default function LessonItem({ isEdit = false }: { isEdit?: boolean }) {
           lesson_type: lesson.lesson_type,
           source_type: lesson.source_type,
           is_scheduled: lesson.is_scheduled ? true : false,
-          schedule_date: lesson.schedule_date ?? null,
-          schedule_time: lesson.schedule_time ?? null,
+          schedule_date: toScheduleDateYMD(lesson.schedule_date),
+          schedule_time: lesson.schedule_time
+            ? dbTimeToPickerFormat(lesson.schedule_time)
+            : null,
           show_comming_soon: lesson.show_comming_soon ?? false,
           resources: lesson.resources?.map((r) => {
             // For DB resources, ensure `name` is always present
@@ -198,7 +204,7 @@ export default function LessonItem({ isEdit = false }: { isEdit?: boolean }) {
           is_public: data.is_public,
           resources: mergedResources,
           is_scheduled: data.is_scheduled,
-          schedule_date: data.schedule_date,
+          schedule_date: toScheduleDateYMD(data.schedule_date),
           schedule_time: data.schedule_time,
           show_comming_soon: data.show_comming_soon,
         });
@@ -227,7 +233,7 @@ export default function LessonItem({ isEdit = false }: { isEdit?: boolean }) {
         is_published: data.is_published,
         resources: data.resources,
         is_scheduled: data.is_scheduled,
-        schedule_date: data.schedule_date,
+        schedule_date: toScheduleDateYMD(data.schedule_date),
         schedule_time: data.schedule_time,
         show_comming_soon: data.show_comming_soon,
       });

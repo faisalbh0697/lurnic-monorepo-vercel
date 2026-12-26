@@ -46,6 +46,7 @@
 ## Course lesson scheduled publish (`course_lessons`)
 - DB columns are `schedule_date` and `schedule_time` (not `scheduled_*`). Any GORM `Updates` that clear schedule after publish must use those names or SQL will fail and lessons will never auto-publish.
 - When `is_scheduled` is true, `Update`/`Create` must require non-empty `schedule_date` and `schedule_time` before dereferencing pointers; never call `NormalizeDate(*ScheduleDate)` when `ScheduleDate` may be nil.
+- With MySQL `parseTime=true`, GORM scans `DATE` into `*string` as RFC3339 (`2026-09-04T00:00:00+06:00`). Admin UI requires `YYYY-MM-DD`. Canonicalize via `CourseDetails`/`CourseLesson` `AfterFind` (`utils.DateOnlyPtr`) and frontend `toScheduleDateYMD` — never `toISOString()`, which can shift the calendar day. Without this, the first scheduled lesson saves, then later saves/updates fail validation so another lesson cannot be scheduled.
 
 ## TiDB: importing phpMyAdmin SQL dumps
 - `GOOSE_DBSTRING` must use the Go driver form `user:pass@tcp(host:port)/db?tls=true&parseTime=true&loc=Local&charset=utf8mb4`, not `mysql://` URLs (GORM/`database/sql` will not parse those).

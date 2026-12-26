@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"gorm.io/datatypes"
+	"gorm.io/gorm"
 )
 
 type Visibility string
@@ -72,6 +73,12 @@ type CourseDetails struct {
 	Enrollments     []Enrollment             `gorm:"foreignKey:CourseID;references:ID" json:"enrollments"`
 }
 
+func (c *CourseDetails) AfterFind(tx *gorm.DB) error {
+	c.ScheduleDate = utils.DateOnlyPtr(c.ScheduleDate)
+	c.ScheduleTime = utils.TimeOnlyPtr(c.ScheduleTime)
+	return nil
+}
+
 type CourseChapter struct {
 	ID          uint               `gorm:"primaryKey;autoIncrement" json:"id"`
 	Position    int                `gorm:"default:0" json:"position"`
@@ -136,6 +143,12 @@ type CourseLesson struct {
 	Resources       []LessonResource    `gorm:"foreignKey:LessonID;references:ID" json:"resources"`
 	// CourseChapter CourseChapter      `gorm:"foreignKey:ChapterID;references:ID" json:"course_chapter"`
 
+}
+
+func (l *CourseLesson) AfterFind(tx *gorm.DB) error {
+	l.ScheduleDate = utils.DateOnlyPtr(l.ScheduleDate)
+	l.ScheduleTime = utils.TimeOnlyPtr(l.ScheduleTime)
+	return nil
 }
 
 type LessonResource struct {

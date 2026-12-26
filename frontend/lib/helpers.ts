@@ -27,6 +27,38 @@ export const dbTimeToPickerFormat = (timeStr: string): string => {
   return hhmmToScheduleTime(hhmm);
 };
 
+/**
+ * Canonical YYYY-MM-DD for schedule_date.
+ * GORM/MySQL often returns DATE as RFC3339 ("2026-09-04T00:00:00+06:00").
+ * Slice the calendar date; never use toISOString() — that can shift the day.
+ */
+export function toScheduleDateYMD(
+  value: string | Date | null | undefined
+): string | null {
+  if (value == null) return null;
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return null;
+    const year = value.getFullYear();
+    const month = String(value.getMonth() + 1).padStart(2, "0");
+    const day = String(value.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
+  const t = String(value).trim();
+  if (!t) return null;
+  const match = t.match(/^(\d{4}-\d{2}-\d{2})/);
+  return match ? match[1] : null;
+}
+
+/** Parse schedule_date as a local calendar date for react-datepicker. */
+export function parseScheduleDateLocal(
+  value: string | Date | null | undefined
+): Date | null {
+  const ymd = toScheduleDateYMD(value);
+  if (!ymd) return null;
+  const [year, month, day] = ymd.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
+
 export function getFirstFormError(
   errors: Record<string, unknown>
 ): { path: string; message: string } | null {

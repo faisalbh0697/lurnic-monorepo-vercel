@@ -35,6 +35,11 @@ func NormalizeDate(input string) (string, error) {
 		input = input[:idx]
 	}
 
+	// Driver/datetime strings like "2026-09-04 00:00:00 +0600 +06"
+	if len(input) >= 10 && input[4] == '-' && input[7] == '-' {
+		input = input[:10]
+	}
+
 	// Final clean: ensure only YYYY-MM-DD remains
 	input = strings.TrimSpace(input)
 
@@ -73,15 +78,15 @@ func CronJobForCoursesSchedule(db *gorm.DB) error {
 			continue
 		}
 
-		// Parse schedule_date safely (your DB probably stores date without timezone)
-		dateParsed, err := time.ParseInLocation(time.RFC3339, *course.ScheduleDate, loc)
+		dateOnly, err := NormalizeDate(*course.ScheduleDate)
 		if err != nil {
-			// Try fallback RFC3339 (if DB actually stored timezone)
-			dateParsed, err = time.Parse("2006-01-02", *course.ScheduleDate)
-			if err != nil {
-				fmt.Println("⚠️ Invalid schedule_date for course ID", course.ID, err)
-				continue
-			}
+			fmt.Println("⚠️ Invalid schedule_date for course ID", course.ID, err)
+			continue
+		}
+		dateParsed, err := time.ParseInLocation("2006-01-02", dateOnly, loc)
+		if err != nil {
+			fmt.Println("⚠️ Invalid schedule_date for course ID", course.ID, err)
+			continue
 		}
 
 		// Parse schedule_time (HH:MM:SS) in Bangladesh timezone
@@ -147,15 +152,15 @@ func CronJobForCourseLessonsSchedule(db *gorm.DB) error {
 			continue
 		}
 
-		// Parse schedule_date safely (your DB probably stores date without timezone)
-		dateParsed, err := time.ParseInLocation(time.RFC3339, *lesson.ScheduleDate, loc)
+		dateOnly, err := NormalizeDate(*lesson.ScheduleDate)
 		if err != nil {
-			// Try fallback RFC3339 (if DB actually stored timezone)
-			dateParsed, err = time.Parse("2006-01-02", *lesson.ScheduleDate)
-			if err != nil {
-				fmt.Println("⚠️ Invalid schedule_date for lesson ID", lesson.ID, err)
-				continue
-			}
+			fmt.Println("⚠️ Invalid schedule_date for lesson ID", lesson.ID, err)
+			continue
+		}
+		dateParsed, err := time.ParseInLocation("2006-01-02", dateOnly, loc)
+		if err != nil {
+			fmt.Println("⚠️ Invalid schedule_date for lesson ID", lesson.ID, err)
+			continue
 		}
 
 		// Parse schedule_time (HH:MM:SS) in Bangladesh timezone

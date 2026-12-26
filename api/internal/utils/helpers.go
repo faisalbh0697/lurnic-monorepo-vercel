@@ -17,6 +17,58 @@ func EmptyStringToNil(s *string) *string {
 	return s
 }
 
+// DateOnlyPtr canonicalizes MySQL/TiDB DATE values for JSON.
+// With parseTime=true the driver scans DATE into *string as RFC3339
+// (e.g. "2026-09-04T00:00:00+06:00"); admin UI validation requires YYYY-MM-DD.
+func DateOnlyPtr(v *string) *string {
+	if v == nil {
+		return nil
+	}
+	s := strings.TrimSpace(*v)
+	if s == "" {
+		return nil
+	}
+	if t, err := time.Parse(time.RFC3339, s); err == nil {
+		out := t.Format("2006-01-02")
+		return &out
+	}
+	if len(s) >= 10 && s[4] == '-' && s[7] == '-' {
+		candidate := s[:10]
+		if _, err := time.Parse("2006-01-02", candidate); err == nil {
+			return &candidate
+		}
+	}
+	return v
+}
+
+// TimeOnlyPtr canonicalizes TIME values to HH:MM:SS.
+func TimeOnlyPtr(v *string) *string {
+	if v == nil {
+		return nil
+	}
+	s := strings.TrimSpace(*v)
+	if s == "" {
+		return nil
+	}
+	if t, err := time.Parse(time.RFC3339, s); err == nil {
+		out := t.Format("15:04:05")
+		return &out
+	}
+	for _, layout := range []string{"15:04:05", "15:04"} {
+		if t, err := time.Parse(layout, s); err == nil {
+			out := t.Format("15:04:05")
+			return &out
+		}
+	}
+	if len(s) >= 8 && s[2] == ':' && s[5] == ':' {
+		candidate := s[:8]
+		if _, err := time.Parse("15:04:05", candidate); err == nil {
+			return &candidate
+		}
+	}
+	return v
+}
+
 func ZeroToNil[T any](v *T) *T {
 	if v == nil {
 		return nil
