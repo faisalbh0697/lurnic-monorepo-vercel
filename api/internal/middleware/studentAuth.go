@@ -72,6 +72,8 @@ func authenticateStudent(c *gin.Context, tokenStr string) (bool, bool) {
 		return false, false
 	}
 
+	healStudentSessionClientType(&session, c.GetHeader("User-Agent"))
+
 	if time.Since(session.LastSeenAt) > time.Minute {
 		_ = utils.DB.Model(&session).Update("last_seen_at", time.Now()).Error
 	}
@@ -80,4 +82,33 @@ func authenticateStudent(c *gin.Context, tokenStr string) (bool, bool) {
 	c.Set("tenant_id", user.TenantID)
 	c.Set("session_id", sessionID)
 	return true, false
+}
+
+func healStudentSessionClientType(session *models.StudentSession, requestUA string) {
+	if session == nil || session.ClientType == models.StudentSessionClientApp {
+		return
+	}
+	deviceName := ""
+	if session.DeviceName != nil {
+		deviceName = *session.DeviceName
+	}
+	storedUA := ""
+	if session.UserAgent != nil {
+		storedUA = *session.UserAgent
+	}
+	if !utils.StudentRequestLooksLikeApp(deviceName, storedUA) &&
+		!utils.StudentRequestLooksLikeApp("", requestUA) {
+		return
+	}
+
+	var existingApp models.StudentSession
+	err := utils.DB.Where("student_id = ? AND client_type = ? AND id <> ?", session.StudentID, models.StudentSessionClientApp, session.ID).
+		First(&existingApp).Error
+	if err == nil || !errors.Is(err, gorm.ErrRecordNotFound) {
+		return
+	}
+
+	if err := utils.DB.Model(session).Update("client_type", models.StudentSessionClientApp).Error; err == nil {
+		session.ClientType = models.StudentSessionClientApp
+	}
 }

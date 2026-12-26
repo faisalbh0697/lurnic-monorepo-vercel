@@ -79,6 +79,23 @@ func TestBuildCourseDetailsPublicResponse_IncludesLessonResources(t *testing.T) 
 	}
 }
 
+func TestMapLessonResources_InfersPDFMimeFromFilename(t *testing.T) {
+	mapped := response.MapLessonResources([]models.LessonResource{
+		{
+			ID:       7,
+			MimeType: "application/octet-stream",
+			Title:    "chapter-notes.pdf",
+			FilePath: "https://cdn.example.com/chapter-notes.pdf",
+		},
+	})
+	if len(mapped) != 1 {
+		t.Fatalf("expected 1 resource, got %d", len(mapped))
+	}
+	if mapped[0].MimeType != "application/pdf" {
+		t.Fatalf("expected inferred application/pdf, got %q", mapped[0].MimeType)
+	}
+}
+
 func TestBuildCourseDetailsPublicResponse_IncludesGoogleDriveOfflineFields(t *testing.T) {
 	driveURL := "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz/view?usp=sharing"
 	fileID := "1AbCdEfGhIjKlMnOpQrStUvWxYz"

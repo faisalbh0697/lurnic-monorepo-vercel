@@ -41,6 +41,7 @@
 - For TiDB Cloud, avoid **multi-statement** migrations (e.g. multiple `CREATE INDEX` inside a single `-- +goose StatementBegin/End`) because TiDB defaults to `tidb_multi_statement_mode=OFF` (Error 8130). Prefer one statement per migration chunk.
 
 ## Student login stays until explicit logout
+- App sessions mislabelled as `web` (legacy rows, missing `client_type`) must be reclassified to `app` before a website login replaces the web channel. Otherwise opening the website SESSION_REPLACEs the phone app.
 - Student JWT (`GenerateStudentSessionJWT`) must not include `exp`. Session validity is the `student_sessions` row (`session_id`). Time-based JWT expiry logs students out after idle time even though they never signed out.
 - `ParseStudentSessionID` must skip JWT `exp` so older 24h tokens keep working while the DB session is still active. Logout, new-device login, password reset, and inactive account still invalidate access.
 - `apiresponse.Error` must emit both `"error"` and `"code"` when a machine code (like `SESSION_REPLACED`) is provided, and the storefront's NextAuth config must keep `session.maxAge` and `jwt.maxAge` at 365 days (not 2h) without local JWT `exp` logout.
@@ -48,6 +49,11 @@
 
 ## Course / lesson `schedule_time` (Go + Next.js)
 - The API parses `schedule_time` with `time.Parse("03:04 PM", …)` and stores `TIME` as `15:04:05`. The admin UI must send strings like `10:05 AM` / `10:05 PM` (minute-capable), not only whole hours. Use `hhmmToScheduleTime` / `scheduleTimeToHHMM` in `frontend/lib/helpers.ts` with `<input type="time" step={60} />` so native picking and typing stay aligned with the backend.
+
+## Lesson material download (storefront / apps)
+- Lesson resources (PDF/Word/ZIP) must be downloaded through `GET /v1/course/{slug}/lessons/{lessonId}/resources/{resourceId}/download` with `app-key` + student Bearer. Direct browser `fetch()` of the R2/CDN `file_path` fails CORS (`Access-Control-Allow-Origin` missing on `*.r2.dev`).
+- Detect lesson resource MIME after rewinding the upload stream (`DetectUploadedFileMIME`); reading leftover bytes after `UploadToBunny` stores `application/octet-stream` and can hide PDF download UI if clients trust MIME alone. Infer PDF/Word/ZIP from filename when serving old rows.
+- Chapter material eye/view must open with `Content-Disposition: inline` (`?disposition=inline`); download must use `attachment`. Never wire the eye button to the attachment download URL or `window.open` the download endpoint — that swaps the buttons (eye saves, download opens).
 
 ## Course lesson scheduled publish (`course_lessons`)
 - DB columns are `schedule_date` and `schedule_time` (not `scheduled_*`). Any GORM `Updates` that clear schedule after publish must use those names or SQL will fail and lessons will never auto-publish.

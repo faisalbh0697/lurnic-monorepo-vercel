@@ -4,20 +4,20 @@ import (
 	"path/filepath"
 
 	"dashlearn/internal/models"
+	"dashlearn/internal/modules/academicnote"
+	"dashlearn/internal/modules/assignment"
 	"dashlearn/internal/modules/banner"
 	"dashlearn/internal/modules/category"
 	"dashlearn/internal/modules/certificate"
-	"dashlearn/internal/modules/courseprogress"
 	"dashlearn/internal/modules/course"
+	"dashlearn/internal/modules/courseprogress"
 	"dashlearn/internal/modules/coursereview"
 	"dashlearn/internal/modules/enrollment"
 	"dashlearn/internal/modules/freelesson"
 	generalsettings "dashlearn/internal/modules/general_settings"
 	"dashlearn/internal/modules/instructor"
 	"dashlearn/internal/modules/order"
-	paymentmethod 	"dashlearn/internal/modules/payment_method"
-	"dashlearn/internal/modules/academicnote"
-	"dashlearn/internal/modules/assignment"
+	paymentmethod "dashlearn/internal/modules/payment_method"
 	"dashlearn/internal/modules/quiz"
 	"dashlearn/internal/modules/role"
 	"dashlearn/internal/modules/student"
@@ -96,7 +96,7 @@ func NewEngine(version string) (*gin.Engine, func(time.Duration) bool, error) {
 		AllowAllOrigins:  true,
 		AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization", "app-key"},
-		ExposeHeaders:    []string{"Content-Length", "Content-Type", "Access-Control-Allow-Origin"},
+		ExposeHeaders:    []string{"Content-Length", "Content-Type", "Content-Disposition", "Access-Control-Allow-Origin"},
 		AllowCredentials: false,
 	}))
 

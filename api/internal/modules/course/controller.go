@@ -233,9 +233,7 @@ func (h *CourseHandler) Create(c *gin.Context) {
 			}
 
 			url, err := utils.UploadToBunny(file, fileHeader)
-			buf := make([]byte, 512)
-			file.Read(buf)
-			mimeType := http.DetectContentType(buf)
+			mimeType := DetectUploadedFileMIME(file, fileHeader)
 
 			defer file.Close()
 
@@ -376,9 +374,7 @@ func (h *CourseHandler) Update(c *gin.Context) {
 			}
 
 			url, err := utils.UploadToBunny(file, fileHeader)
-			buf := make([]byte, 512)
-			file.Read(buf)
-			mimeType := http.DetectContentType(buf)
+			mimeType := DetectUploadedFileMIME(file, fileHeader)
 
 			defer file.Close()
 

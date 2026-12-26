@@ -35,5 +35,6 @@ func RegisterCourseRoutes(rg *gin.RouterGroup) {
 	studentGroup := rg.Group("/course", middleware.GetTenantID(), middleware.StudentAuthMiddleware())
 	{
 		studentGroup.GET("/:slug/lessons/:lessonId/download", handler.DownloadLesson)
+		studentGroup.GET("/:slug/lessons/:lessonId/resources/:resourceId/download", handler.DownloadLessonResource)
 	}
 }

@@ -6,6 +6,7 @@
 - নতুন **Web browser** থেকে লগইন করলে শুধু পুরনো **Web** সেশন invalidate হবে (Mobile App লগইন থাকবে)।  
 - নতুন **Mobile App** (অন্য ফোন) থেকে লগইন করলে শুধু পুরনো **App** সেশন invalidate হবে (Website লগইন থাকবে)।  
 - পুরনো একই চ্যানেলের ডিভাইস থেকে পরের API call এ `401` (`SESSION_REPLACED`) পাবে।
+- অ্যাপ সেশন ভুল করে `web` হিসেবে থাকলেও API সেটাকে `app` এ ফিরিয়ে নেয়, যাতে ওয়েবসাইট লগইন অ্যাপকে অটো লগআউট না করে।
 
 Admin dashboard → **Students → Details** এ active device info দেখা যায়।
 

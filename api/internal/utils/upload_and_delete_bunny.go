@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"mime/multipart"
+	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -19,6 +20,13 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/gosimple/slug"
 )
+
+// StoredObject is a readable object from R2 or a legacy public file URL.
+type StoredObject struct {
+	Body          io.ReadCloser
+	ContentType   string
+	ContentLength int64
+}
 
 func getR2SigningRegion() string {
 	// R2 is not an AWS region, but SDK signing still requires a region string.
@@ -135,10 +143,10 @@ func UploadToBunny(file multipart.File, header *multipart.FileHeader) (string, e
 	}
 
 	_, err = r2Client.PutObject(ctx, &s3.PutObjectInput{
-		Bucket:      aws.String(bucket),
-		Key:         aws.String(objectKey),
-		Body:        bytes.NewReader(fileBytes.Bytes()),
-		ContentType: aws.String(contentType),
+		Bucket:        aws.String(bucket),
+		Key:           aws.String(objectKey),
+		Body:          bytes.NewReader(fileBytes.Bytes()),
+		ContentType:   aws.String(contentType),
 		ContentLength: aws.Int64(int64(fileBytes.Len())),
 	}, func(opts *s3.Options) {
 		// R2 can reject SDK-managed checksum behavior for PutObject; disable it.
@@ -193,4 +201,115 @@ func DeleteFromBunny(fileURL string) error {
 	}
 
 	return nil
+}
+
+func r2PublicHost() string {
+	base, err := normalizePublicBaseURL(os.Getenv("R2_PUBLIC_BASE_URL"))
+	if err != nil {
+		return ""
+	}
+	parsed, err := url.Parse(base)
+	if err != nil {
+		return ""
+	}
+	return strings.ToLower(parsed.Hostname())
+}
+
+func isR2PublicURL(fileURL string) bool {
+	parsed, err := url.Parse(strings.TrimSpace(fileURL))
+	if err != nil || parsed.Hostname() == "" {
+		return false
+	}
+	host := strings.ToLower(parsed.Hostname())
+	if publicHost := r2PublicHost(); publicHost != "" && host == publicHost {
+		return true
+	}
+	return strings.HasSuffix(host, ".r2.dev")
+}
+
+// OpenStoredObject opens a previously uploaded public file for streaming download.
+func OpenStoredObject(fileURL string) (*StoredObject, error) {
+	fileURL = strings.TrimSpace(fileURL)
+	if fileURL == "" {
+		return nil, fmt.Errorf("empty file URL")
+	}
+
+	if isR2PublicURL(fileURL) {
+		obj, err := openR2Object(fileURL)
+		if err == nil {
+			return obj, nil
+		}
+		// Fall through to HTTP GET when R2 credentials are missing or the key lookup fails.
+	}
+
+	return openHTTPObject(fileURL)
+}
+
+func openR2Object(fileURL string) (*StoredObject, error) {
+	ctx := context.Background()
+	fileKey, err := getFileKeyFromURL(fileURL)
+	if err != nil {
+		return nil, err
+	}
+	bucket, err := getR2Bucket()
+	if err != nil {
+		return nil, err
+	}
+	r2Client, err := initR2(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	out, err := r2Client.GetObject(ctx, &s3.GetObjectInput{
+		Bucket: aws.String(bucket),
+		Key:    aws.String(fileKey),
+	}, func(opts *s3.Options) {
+		opts.RequestChecksumCalculation = aws.RequestChecksumCalculation(0)
+		opts.ResponseChecksumValidation = aws.ResponseChecksumValidation(0)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("r2 get failed: %w", err)
+	}
+
+	contentType := "application/octet-stream"
+	if out.ContentType != nil && strings.TrimSpace(*out.ContentType) != "" {
+		contentType = strings.TrimSpace(*out.ContentType)
+	}
+	var size int64
+	if out.ContentLength != nil {
+		size = *out.ContentLength
+	}
+
+	return &StoredObject{
+		Body:          out.Body,
+		ContentType:   contentType,
+		ContentLength: size,
+	}, nil
+}
+
+func openHTTPObject(fileURL string) (*StoredObject, error) {
+	client := &http.Client{Timeout: 60 * time.Second}
+	req, err := http.NewRequest(http.MethodGet, fileURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		_ = resp.Body.Close()
+		return nil, fmt.Errorf("file fetch failed: HTTP %d", resp.StatusCode)
+	}
+
+	contentType := strings.TrimSpace(resp.Header.Get("Content-Type"))
+	if contentType == "" {
+		contentType = "application/octet-stream"
+	}
+
+	return &StoredObject{
+		Body:          resp.Body,
+		ContentType:   contentType,
+		ContentLength: resp.ContentLength,
+	}, nil
 }

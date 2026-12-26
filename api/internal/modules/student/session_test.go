@@ -122,6 +122,48 @@ func TestWebAndAppSessionsCoexistAndReplaceWithinChannel(t *testing.T) {
 	}
 }
 
+func TestWebLoginDoesNotKickMislabelledAppSession(t *testing.T) {
+	db := openStudentSessionTestDB(t)
+
+	appSession := models.StudentSession{
+		SessionID:  "legacy-app-session",
+		StudentID:  42,
+		ClientType: models.StudentSessionClientWeb,
+		TenantID:   1,
+		DeviceID:   "app-phone-legacy",
+		DeviceName: ptr("Minar Academy on Samsung SM-S918B"),
+		UserAgent:  ptr("okhttp/4.12.0"),
+	}
+	if err := db.Create(&appSession).Error; err != nil {
+		t.Fatalf("seed mislabelled app session: %v", err)
+	}
+
+	webSession, err := replaceStudentSession(db, 1, 42, studentSessionInput{
+		DeviceID:   "web-browser-a-1111",
+		DeviceName: ptr("Chrome on Windows"),
+		ClientType: ptr("web"),
+		UserAgent:  "Mozilla/5.0 Chrome/130.0",
+	})
+	if err != nil {
+		t.Fatalf("web login failed: %v", err)
+	}
+
+	if _, err := validateStudentSession(db, 42, "legacy-app-session"); err != nil {
+		t.Fatalf("expected mislabelled app session to survive web login, got %v", err)
+	}
+	if _, err := validateStudentSession(db, 42, webSession); err != nil {
+		t.Fatalf("expected web session to be active, got %v", err)
+	}
+
+	var stored models.StudentSession
+	if err := db.Where("session_id = ?", "legacy-app-session").First(&stored).Error; err != nil {
+		t.Fatalf("reload app session: %v", err)
+	}
+	if stored.ClientType != models.StudentSessionClientApp {
+		t.Fatalf("expected app session reclassified to app, got %q", stored.ClientType)
+	}
+}
+
 func TestResolveClientType(t *testing.T) {
 	cases := []struct {
 		name       string

@@ -1,10 +1,36 @@
 package response
 
 import (
+	"path/filepath"
+	"strings"
+	"time"
+
 	"dashlearn/internal/models"
 	"dashlearn/internal/utils"
-	"time"
 )
+
+func inferLessonResourceMIME(stored, title, filePath string) string {
+	stored = strings.TrimSpace(stored)
+	if stored != "" && !strings.EqualFold(stored, "application/octet-stream") {
+		return stored
+	}
+	for _, name := range []string{title, filePath} {
+		switch strings.ToLower(filepath.Ext(strings.TrimSpace(name))) {
+		case ".pdf":
+			return "application/pdf"
+		case ".doc":
+			return "application/msword"
+		case ".docx":
+			return "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+		case ".zip":
+			return "application/zip"
+		}
+	}
+	if stored != "" {
+		return stored
+	}
+	return "application/octet-stream"
+}
 
 // LessonResourceResponse is the storefront contract for downloadable lesson files (PDF, etc.).
 type LessonResourceResponse struct {
@@ -32,7 +58,7 @@ func MapLessonResources(resources []models.LessonResource) []LessonResourceRespo
 			ID:        res.ID,
 			CourseID:  res.CourseID,
 			LessonID:  res.LessonID,
-			MimeType:  res.MimeType,
+			MimeType:  inferLessonResourceMIME(res.MimeType, res.Title, res.FilePath),
 			Title:     res.Title,
 			FilePath:  res.FilePath,
 			URL:       res.FilePath,

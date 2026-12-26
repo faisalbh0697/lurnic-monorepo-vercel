@@ -30,3 +30,26 @@ func TestDownloadLesson_InvalidLessonID(t *testing.T) {
 		t.Fatalf("expected 404 for invalid lesson id, got %d body=%s", rec.Code, rec.Body.String())
 	}
 }
+
+func TestDownloadLessonResource_InvalidIDs(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	handler := &CourseHandler{
+		downloadService: NewDownloadService(nil),
+	}
+
+	router := gin.New()
+	router.GET("/course/:slug/lessons/:lessonId/resources/:resourceId/download", func(c *gin.Context) {
+		c.Set("tenant_id", uint(1))
+		c.Set("user_id", uint(10))
+		handler.DownloadLessonResource(c)
+	})
+
+	req := httptest.NewRequest(http.MethodGet, "/course/test-course/lessons/42/resources/not-a-number/download", nil)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for invalid resource id, got %d body=%s", rec.Code, rec.Body.String())
+	}
+}

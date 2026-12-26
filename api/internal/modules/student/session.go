@@ -2,6 +2,7 @@ package student
 
 import (
 	"dashlearn/internal/models"
+	"dashlearn/internal/utils"
 	"strings"
 	"time"
 
@@ -45,6 +46,9 @@ func replaceStudentSession(db *gorm.DB, tenantID, studentID uint, input studentS
 	// Only replace the same channel (`web` or `app`) so a student can stay
 	// logged in on 1 website browser and 1 mobile app at the same time.
 	err := db.Transaction(func(tx *gorm.DB) error {
+		if err := reclassifyMislabelledAppSessions(tx, studentID); err != nil {
+			return err
+		}
 		if err := tx.Where("student_id = ? AND client_type = ?", studentID, clientType).
 			Delete(&models.StudentSession{}).Error; err != nil {
 			return err
@@ -64,10 +68,54 @@ func invalidateStudentSession(db *gorm.DB, studentID uint) error {
 
 func invalidateStudentSessionByID(db *gorm.DB, studentID uint, sessionID string) error {
 	if strings.TrimSpace(sessionID) == "" {
-		return invalidateStudentSession(db, studentID)
+		return nil
 	}
 	return db.Where("student_id = ? AND session_id = ?", studentID, sessionID).
 		Delete(&models.StudentSession{}).Error
+}
+
+// reclassifyMislabelledAppSessions moves native-app rows off the web channel
+// so a later website login cannot SESSION_REPLACE the phone app.
+func reclassifyMislabelledAppSessions(db *gorm.DB, studentID uint) error {
+	var sessions []models.StudentSession
+	if err := db.Where("student_id = ?", studentID).Find(&sessions).Error; err != nil {
+		return err
+	}
+
+	hasApp := false
+	for _, session := range sessions {
+		if session.ClientType == models.StudentSessionClientApp {
+			hasApp = true
+			break
+		}
+	}
+
+	for _, session := range sessions {
+		if session.ClientType == models.StudentSessionClientApp {
+			continue
+		}
+		deviceName := ""
+		if session.DeviceName != nil {
+			deviceName = *session.DeviceName
+		}
+		userAgent := ""
+		if session.UserAgent != nil {
+			userAgent = *session.UserAgent
+		}
+		if !utils.StudentRequestLooksLikeApp(deviceName, userAgent) {
+			continue
+		}
+		if hasApp {
+			continue
+		}
+		if err := db.Model(&models.StudentSession{}).
+			Where("id = ?", session.ID).
+			Update("client_type", models.StudentSessionClientApp).Error; err != nil {
+			return err
+		}
+		hasApp = true
+	}
+	return nil
 }
 
 func validateStudentSession(db *gorm.DB, studentID uint, sessionID string) (*models.StudentSession, error) {
@@ -119,31 +167,12 @@ func resolveClientType(explicit *string, deviceName *string, userAgent string) s
 		}
 	}
 
+	name := ""
 	if deviceName != nil {
-		dn := strings.ToLower(strings.TrimSpace(*deviceName))
-		if strings.HasPrefix(dn, "minar academy on ") ||
-			strings.Contains(dn, "mobile app") ||
-			strings.Contains(dn, "android app") ||
-			strings.Contains(dn, "ios app") {
-			return models.StudentSessionClientApp
-		}
+		name = *deviceName
 	}
-
-	ua := strings.ToLower(strings.TrimSpace(userAgent))
-	if ua != "" {
-		isBrowser := strings.Contains(ua, "mozilla/") &&
-			(strings.Contains(ua, "chrome/") ||
-				strings.Contains(ua, "safari/") ||
-				strings.Contains(ua, "firefox/") ||
-				strings.Contains(ua, "edg/"))
-		if !isBrowser && (strings.Contains(ua, "okhttp") ||
-			strings.Contains(ua, "expo") ||
-			strings.Contains(ua, "reactnative") ||
-			strings.Contains(ua, "dalvik") ||
-			strings.Contains(ua, "cfnetwork") ||
-			strings.Contains(ua, "minaracademy")) {
-			return models.StudentSessionClientApp
-		}
+	if utils.StudentRequestLooksLikeApp(name, userAgent) {
+		return models.StudentSessionClientApp
 	}
 
 	return models.StudentSessionClientWeb

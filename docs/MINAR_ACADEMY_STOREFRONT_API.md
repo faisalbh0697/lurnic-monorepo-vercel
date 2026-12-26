@@ -8,7 +8,7 @@
 একটি মাস্টার ডকুমেন্ট — web ও mobile অ্যাপের জন্য প্রয়োজনীয় সব storefront API কীভাবে কাজ করে, কোন flow এ কোন endpoint লাগে, এবং backend implementation কোথায় আছে।
 
 **Related per-feature docs:**  
-`STUDENT_DEVICE_LOGIN_STOREFRONT_API.md` · `LESSON_VIDEO_PROGRESS_STOREFRONT_API.md` · `LESSON_OFFLINE_DOWNLOAD_STOREFRONT_API.md` · `QUIZ_STOREFRONT_API.md` · `ASSIGNMENT_STOREFRONT_API.md` · `CERTIFICATE_STOREFRONT_API.md` · `CLASS_NOTE_STOREFRONT_API.md` · `STUDENT_PROFILE_STOREFRONT_API.md` · `FREE_LESSONS_STOREFRONT_API.md`
+`STUDENT_DEVICE_LOGIN_STOREFRONT_API.md` · `LESSON_VIDEO_PROGRESS_STOREFRONT_API.md` · `LESSON_OFFLINE_DOWNLOAD_STOREFRONT_API.md` · `LESSON_RESOURCE_DOWNLOAD_STOREFRONT_API.md` · `QUIZ_STOREFRONT_API.md` · `ASSIGNMENT_STOREFRONT_API.md` · `CERTIFICATE_STOREFRONT_API.md` · `CLASS_NOTE_STOREFRONT_API.md` · `STUDENT_PROFILE_STOREFRONT_API.md` · `FREE_LESSONS_STOREFRONT_API.md`
 
 ---
 
@@ -203,6 +203,7 @@ HTTP `401` — frontend sign-out করে login page এ redirect করে।
 | PUT | `/student/update` | Bearer (multipart) | ✅ |
 | GET | `/enrolled/courses` | Bearer | ✅ (nested curriculum) |
 | **Learning** | | | |
+| GET | `/course/{slug}/lessons/{lessonId}/resources/{resourceId}/download` | Bearer | ✅ |
 | GET | `/course/{slug}/progress` | Bearer | ✅ |
 | GET/PATCH | `/course/{slug}/lessons/{lessonId}/progress` | Bearer | ✅ |
 | POST | `/course/{slug}/lessons/{lessonId}/complete` | Bearer | ✅ |
@@ -346,6 +347,8 @@ Frontend dashboard ও My Learning syllabus lock/unlock এর জন্য **�
 | Endpoint | Response key fields |
 |----------|---------------------|
 | `GET /course/{slug}/progress` | `progress_percent`, `completed_lesson_ids`, counts |
+| `GET /course/{slug}/lessons/{lessonId}/download?format=json` | Offline video `download_url` |
+| `GET /course/{slug}/lessons/{lessonId}/resources/{resourceId}/download` | Lesson material file stream (`Content-Disposition: attachment`) |
 | `PATCH .../lessons/{id}/progress` | `{ max_position_seconds, duration_seconds }` |
 | `POST .../lessons/{id}/complete` | Updated `CourseProgressData` |
 
