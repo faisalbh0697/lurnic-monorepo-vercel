@@ -33,7 +33,8 @@ func StudentAuthMiddleware() gin.HandlerFunc {
 		if ok, sessionReplaced := authenticateStudent(c, parts[1]); !ok {
 			if sessionReplaced {
 				apiresponse.Unauthorized(c, "Your account was logged in on another device. Please sign in again.", "SESSION_REPLACED")
-			} else if c.Writer.Status() == 0 {
+			} else if !c.Writer.Written() {
+				// Gin defaults Status() to 200, so Status()==0 never detects an unwritten 401.
 				apiresponse.Unauthorized(c, "Invalid or expired token", "")
 			}
 			c.Abort()
