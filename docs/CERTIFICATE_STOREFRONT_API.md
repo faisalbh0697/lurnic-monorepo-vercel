@@ -348,7 +348,7 @@ headers: {
 |---------|-------|
 | List empty but course “complete” | Admin: certificate **enabled**? Threshold met? Published lessons/quizzes exist? |
 | `404` on `/course/{slug}/certificate` | Progress `progress_percent` < admin `completion_percent`, or cert disabled |
-| `401` on all calls | Student token expired; re-login |
+| `401` on all calls | Student logged out, session replaced, or token invalid; re-login |
 | HTML `400` unsupported template | Admin course re-save (migrates to Minar) or use client render |
 | Wrong tenant data | `app-key` matches student’s tenant |
 | Progress stuck at 0% | No published content, or count flags exclude completed item types |

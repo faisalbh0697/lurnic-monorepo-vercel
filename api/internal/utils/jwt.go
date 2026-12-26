@@ -23,11 +23,12 @@ func GenerateJWT(userID string) (string, error) {
 	return token.SignedString(jwtSecret)
 }
 
+// GenerateStudentSessionJWT issues a student login token with no time expiry.
+// Access ends only when the DB session is invalidated (logout, new device, password reset).
 func GenerateStudentSessionJWT(userID, sessionID string) (string, error) {
 	claims := jwt.MapClaims{
 		"user_id":    userID,
 		"session_id": sessionID,
-		"exp":        time.Now().Add(24 * time.Hour).Unix(),
 		"iat":        time.Now().Unix(),
 	}
 
@@ -36,23 +37,21 @@ func GenerateStudentSessionJWT(userID, sessionID string) (string, error) {
 }
 
 func ParseStudentSessionID(tokenStr string) (userID, sessionID string, err error) {
-	token, err := jwt.Parse(tokenStr, func(t *jwt.Token) (any, error) {
+	// Skip exp: older 24h tokens must keep working until the student logs out.
+	parser := jwt.NewParser(jwt.WithoutClaimsValidation())
+	token, err := parser.Parse(tokenStr, func(t *jwt.Token) (any, error) {
 		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, jwt.ErrSignatureInvalid
 		}
 		return jwtSecret, nil
 	})
 	if err != nil || !token.Valid {
-		return "", "", errors.New("invalid or expired token")
+		return "", "", errors.New("invalid token")
 	}
 
 	claims, ok := token.Claims.(jwt.MapClaims)
 	if !ok {
 		return "", "", errors.New("invalid token claims")
-	}
-
-	if exp, ok := claims["exp"].(float64); ok && int64(exp) < time.Now().Unix() {
-		return "", "", errors.New("token expired")
 	}
 
 	userID, _ = claims["user_id"].(string)

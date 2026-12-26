@@ -57,6 +57,15 @@ Content-Type: application/json
 
 JWT contains `session_id` — server tracks one active session per student.
 
+Student login token **সময় শেষ হয়ে অটো লগআউট হয় না**। Token এ `exp` নেই। Session তখনই শেষ হয় যখন:
+
+- student নিজে `POST /student/logout` করে
+- অন্য device থেকে login হয় (`SESSION_REPLACED`)
+- password reset হয়
+- অ্যাকাউন্ট inactive হয়
+
+Storefront JWT `exp` দেখে local logout করবে না। `401` এলেই token মুছে login এ পাঠাবে। পুরনো ২৪ ঘণ্টার token-ও DB session থাকলে কাজ করবে।
+
 ### New device login behaviour
 
 1. Student already logged in on **Phone A**
@@ -79,7 +88,7 @@ Success: `{ "message": "Logged out successfully" }`
 
 ---
 
-## Session replaced / expired (`401`)
+## Session replaced (`401`)
 
 ```json
 {
@@ -90,6 +99,8 @@ Success: `{ "message": "Logged out successfully" }`
 ```
 
 **Storefront action:** clear stored token → redirect to login → show message.
+
+Idle সময় বা JWT `exp` দেখে নিজে থেকে logout করা যাবে না।
 
 ---
 
