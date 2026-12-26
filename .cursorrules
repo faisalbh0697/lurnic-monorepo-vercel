@@ -43,6 +43,7 @@
 ## Student login stays until explicit logout
 - Student JWT (`GenerateStudentSessionJWT`) must not include `exp`. Session validity is the `student_sessions` row (`session_id`). Time-based JWT expiry logs students out after idle time even though they never signed out.
 - `ParseStudentSessionID` must skip JWT `exp` so older 24h tokens keep working while the DB session is still active. Logout, new-device login, password reset, and inactive account still invalidate access.
+- `apiresponse.Error` must emit both `"error"` and `"code"` when a machine code (like `SESSION_REPLACED`) is provided, and the storefront's NextAuth config must keep `session.maxAge` and `jwt.maxAge` at 365 days (not 2h) without local JWT `exp` logout.
 
 ## Course / lesson `schedule_time` (Go + Next.js)
 - The API parses `schedule_time` with `time.Parse("03:04 PM", …)` and stores `TIME` as `15:04:05`. The admin UI must send strings like `10:05 AM` / `10:05 PM` (minute-capable), not only whole hours. Use `hhmmToScheduleTime` / `scheduleTimeToHHMM` in `frontend/lib/helpers.ts` with `<input type="time" step={60} />` so native picking and typing stay aligned with the backend.

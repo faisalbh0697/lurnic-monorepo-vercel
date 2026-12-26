@@ -6,11 +6,13 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// Error writes a storefront-compatible error body: { "message": "...", "error": "CODE" }.
+// Error writes a storefront-compatible error body with both `error` and `code`
+// so web and mobile clients reading either field match machine codes reliably.
 func Error(c *gin.Context, status int, message string, code string) {
 	body := gin.H{"message": message}
 	if code != "" {
 		body["error"] = code
+		body["code"] = code
 	}
 	c.JSON(status, body)
 }
