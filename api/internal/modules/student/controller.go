@@ -266,7 +266,7 @@ func LoginStudent(c *gin.Context) {
 		utils.DB,
 		c.GetUint("tenant_id"),
 		user.ID,
-		sessionInputFromRequest(c, input.DeviceID, input.DeviceName),
+		sessionInputFromRequest(c, input.DeviceID, input.DeviceName, input.ClientType),
 	)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create session"})
@@ -295,7 +295,8 @@ func LogoutStudent(c *gin.Context) {
 		return
 	}
 
-	if err := invalidateStudentSession(utils.DB, studentID); err != nil {
+	sessionID := c.GetString("session_id")
+	if err := invalidateStudentSessionByID(utils.DB, studentID, sessionID); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to logout"})
 		return
 	}

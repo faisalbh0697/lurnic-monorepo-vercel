@@ -21,6 +21,7 @@ type LoginStudentInput struct {
 	Password   string  `json:"password" binding:"required,min=6"`
 	DeviceID   string  `json:"device_id" binding:"required,min=8,max=128"`
 	DeviceName *string `json:"device_name" binding:"omitempty,max=255"`
+	ClientType *string `json:"client_type" binding:"omitempty,max=16"`
 }
 
 type ForgotPasswordInput struct {

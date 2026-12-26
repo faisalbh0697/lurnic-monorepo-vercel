@@ -13,6 +13,7 @@ import (
 type studentSessionInput struct {
 	DeviceID   string
 	DeviceName *string
+	ClientType *string
 	UserAgent  string
 	IPAddress  string
 }
@@ -21,10 +22,12 @@ func replaceStudentSession(db *gorm.DB, tenantID, studentID uint, input studentS
 	sessionID := cuid.New()
 	now := time.Now()
 	deviceName := resolveDeviceName(input.DeviceName, input.UserAgent)
+	clientType := resolveClientType(input.ClientType, input.DeviceName, input.UserAgent)
 
 	session := models.StudentSession{
 		SessionID:  sessionID,
 		StudentID:  studentID,
+		ClientType: clientType,
 		TenantID:   tenantID,
 		DeviceID:   input.DeviceID,
 		DeviceName: &deviceName,
@@ -39,8 +42,11 @@ func replaceStudentSession(db *gorm.DB, tenantID, studentID uint, input studentS
 		session.IPAddress = &ip
 	}
 
+	// Only replace the same channel (`web` or `app`) so a student can stay
+	// logged in on 1 website browser and 1 mobile app at the same time.
 	err := db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Where("student_id = ?", studentID).Delete(&models.StudentSession{}).Error; err != nil {
+		if err := tx.Where("student_id = ? AND client_type = ?", studentID, clientType).
+			Delete(&models.StudentSession{}).Error; err != nil {
 			return err
 		}
 		return tx.Create(&session).Error
@@ -54,6 +60,14 @@ func replaceStudentSession(db *gorm.DB, tenantID, studentID uint, input studentS
 
 func invalidateStudentSession(db *gorm.DB, studentID uint) error {
 	return db.Where("student_id = ?", studentID).Delete(&models.StudentSession{}).Error
+}
+
+func invalidateStudentSessionByID(db *gorm.DB, studentID uint, sessionID string) error {
+	if strings.TrimSpace(sessionID) == "" {
+		return invalidateStudentSession(db, studentID)
+	}
+	return db.Where("student_id = ? AND session_id = ?", studentID, sessionID).
+		Delete(&models.StudentSession{}).Error
 }
 
 func validateStudentSession(db *gorm.DB, studentID uint, sessionID string) (*models.StudentSession, error) {
@@ -71,22 +85,68 @@ func touchStudentSession(db *gorm.DB, sessionID string) {
 		Update("last_seen_at", time.Now()).Error
 }
 
-func getStudentSessionForAdmin(db *gorm.DB, studentID uint) *models.StudentSession {
-	var session models.StudentSession
-	if err := db.Where("student_id = ?", studentID).First(&session).Error; err != nil {
+func getStudentSessionsForAdmin(db *gorm.DB, studentID uint) []models.StudentSession {
+	var sessions []models.StudentSession
+	if err := db.Where("student_id = ?", studentID).
+		Order("last_seen_at DESC").
+		Find(&sessions).Error; err != nil {
 		return nil
 	}
-	return &session
+	return sessions
 }
 
-func sessionInputFromRequest(c *gin.Context, deviceID string, deviceName *string) studentSessionInput {
+func sessionInputFromRequest(c *gin.Context, deviceID string, deviceName *string, clientType *string) studentSessionInput {
 	ua := strings.TrimSpace(c.GetHeader("User-Agent"))
 	return studentSessionInput{
 		DeviceID:   deviceID,
 		DeviceName: deviceName,
+		ClientType: clientType,
 		UserAgent:  ua,
 		IPAddress:  strings.TrimSpace(c.ClientIP()),
 	}
+}
+
+// resolveClientType classifies a student login into "web" or "app".
+// Supports explicit client_type from updated clients and auto-detects already-installed
+// mobile app builds from their device_name / native HTTP User-Agent.
+func resolveClientType(explicit *string, deviceName *string, userAgent string) string {
+	if explicit != nil {
+		switch strings.ToLower(strings.TrimSpace(*explicit)) {
+		case models.StudentSessionClientApp, "mobile", "android", "ios":
+			return models.StudentSessionClientApp
+		case models.StudentSessionClientWeb, "browser":
+			return models.StudentSessionClientWeb
+		}
+	}
+
+	if deviceName != nil {
+		dn := strings.ToLower(strings.TrimSpace(*deviceName))
+		if strings.HasPrefix(dn, "minar academy on ") ||
+			strings.Contains(dn, "mobile app") ||
+			strings.Contains(dn, "android app") ||
+			strings.Contains(dn, "ios app") {
+			return models.StudentSessionClientApp
+		}
+	}
+
+	ua := strings.ToLower(strings.TrimSpace(userAgent))
+	if ua != "" {
+		isBrowser := strings.Contains(ua, "mozilla/") &&
+			(strings.Contains(ua, "chrome/") ||
+				strings.Contains(ua, "safari/") ||
+				strings.Contains(ua, "firefox/") ||
+				strings.Contains(ua, "edg/"))
+		if !isBrowser && (strings.Contains(ua, "okhttp") ||
+			strings.Contains(ua, "expo") ||
+			strings.Contains(ua, "reactnative") ||
+			strings.Contains(ua, "dalvik") ||
+			strings.Contains(ua, "cfnetwork") ||
+			strings.Contains(ua, "minaracademy")) {
+			return models.StudentSessionClientApp
+		}
+	}
+
+	return models.StudentSessionClientWeb
 }
 
 func resolveDeviceName(deviceName *string, userAgent string) string {

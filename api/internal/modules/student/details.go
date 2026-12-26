@@ -65,20 +65,32 @@ func buildStudentAdminDetails(db *gorm.DB, tenantID, studentID uint) (*response.
 
 	orderDetails, orderStats := loadStudentOrders(db, tenantID, studentID)
 
+	sessions := getStudentSessionsForAdmin(db, studentID)
 	var activeDevice *response.StudentActiveDevice
-	if session := getStudentSessionForAdmin(db, studentID); session != nil {
+	activeDevices := make([]response.StudentActiveDevice, 0, len(sessions))
+	for _, session := range sessions {
 		deviceName := "Unknown device"
 		if session.DeviceName != nil && *session.DeviceName != "" {
 			deviceName = *session.DeviceName
 		}
-		activeDevice = &response.StudentActiveDevice{
+		clientType := session.ClientType
+		if clientType == "" {
+			clientType = models.StudentSessionClientWeb
+		}
+		entry := response.StudentActiveDevice{
 			DeviceID:   session.DeviceID,
 			DeviceName: deviceName,
+			ClientType: clientType,
 			IPAddress:  session.IPAddress,
 			UserAgent:  session.UserAgent,
 			LoggedInAt: session.CreatedAt,
 			LastSeenAt: session.LastSeenAt,
 		}
+		activeDevices = append(activeDevices, entry)
+	}
+	if len(activeDevices) > 0 {
+		first := activeDevices[0]
+		activeDevice = &first
 	}
 
 	var learningTime *response.StudentLearningTimeSummary
@@ -114,8 +126,9 @@ func buildStudentAdminDetails(db *gorm.DB, tenantID, studentID uint) (*response.
 			UnpaidOrders:         orderStats.unpaid,
 			TotalSpent:           orderStats.spent,
 		},
-		ActiveDevice: activeDevice,
-		LearningTime: learningTime,
+		ActiveDevice:  activeDevice,
+		ActiveDevices: activeDevices,
+		LearningTime:  learningTime,
 	}, nil
 }
 

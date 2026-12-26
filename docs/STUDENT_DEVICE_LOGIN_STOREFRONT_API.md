@@ -2,8 +2,10 @@
 
 **API base:** `https://<api-host>/v1`
 
-প্রতিটি student **এক সময়ে শুধু একটা device** থেকে class/quiz/assignment access করতে পারবে।  
-নতুন device এ login করলে **পুরনো device এর session invalidate** হয়ে যাবে — পুরনো device থেকে পরের API call এ `401` পাবে।
+প্রতিটি student **এক সময়ে ১টি Website (browser) এবং ১টি Mobile App** — দুই জায়গাতেই একসাথে লগইন থাকতে পারবে।  
+- নতুন **Web browser** থেকে লগইন করলে শুধু পুরনো **Web** সেশন invalidate হবে (Mobile App লগইন থাকবে)।  
+- নতুন **Mobile App** (অন্য ফোন) থেকে লগইন করলে শুধু পুরনো **App** সেশন invalidate হবে (Website লগইন থাকবে)।  
+- পুরনো একই চ্যানেলের ডিভাইস থেকে পরের API call এ `401` (`SESSION_REPLACED`) পাবে।
 
 Admin dashboard → **Students → Details** এ active device info দেখা যায়।
 
@@ -30,7 +32,8 @@ Content-Type: application/json
   "email": "student@example.com",
   "password": "secret",
   "device_id": "550e8400-e29b-41d4-a716-446655440000",
-  "device_name": "Chrome on Windows"
+  "device_name": "Chrome on Windows",
+  "client_type": "web"
 }
 ```
 
@@ -40,6 +43,7 @@ Content-Type: application/json
 | `password` | ✅ | min 6 chars |
 | `device_id` | ✅ | Stable per-browser ID (8–128 chars). Store in `localStorage` |
 | `device_name` | ❌ | Display label for admin; API falls back to User-Agent |
+| `client_type` | ❌ | `"web"` বা `"app"` (না দিলে `device_name` / `User-Agent` দেখে অটো ডিটেক্ট হয়) |
 
 ### Success `200`
 

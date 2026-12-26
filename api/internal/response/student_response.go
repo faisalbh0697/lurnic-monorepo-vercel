@@ -35,6 +35,7 @@ type StudentDetailsStats struct {
 type StudentActiveDevice struct {
 	DeviceID   string    `json:"device_id"`
 	DeviceName string    `json:"device_name"`
+	ClientType string    `json:"client_type,omitempty"`
 	IPAddress  *string   `json:"ip_address"`
 	UserAgent  *string   `json:"user_agent"`
 	LoggedInAt time.Time `json:"logged_in_at"`
@@ -74,8 +75,9 @@ type StudentDetailsAdminResponse struct {
 	Enrollments  []StudentEnrollmentDetail `json:"enrollments"`
 	Orders       []StudentOrderDetail      `json:"orders"`
 	Stats        StudentDetailsStats       `json:"stats"`
-	ActiveDevice *StudentActiveDevice      `json:"active_device"`
-	LearningTime *StudentLearningTimeSummary `json:"learning_time,omitempty"`
+	ActiveDevice  *StudentActiveDevice        `json:"active_device"`
+	ActiveDevices []StudentActiveDevice       `json:"active_devices,omitempty"`
+	LearningTime  *StudentLearningTimeSummary `json:"learning_time,omitempty"`
 }
 
 type StudentLearningTimeSummary struct {
